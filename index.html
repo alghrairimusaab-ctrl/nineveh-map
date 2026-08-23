@@ -1,529 +1,1033 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="ar" dir="rtl">
 <head>
-  <meta charset="UTF-8">
-  <title>المنظومة الاستخبارية المكانية - أقضية محافظة نينوى</title>
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  
-  <!-- Leaflet & Fonts -->
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
-  
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+
+  <title>قضاء الموصل | Nineveh GEOINT</title>
+
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+  />
+
   <style>
-    :root {
-      --hud-bg: rgba(6, 11, 25, 0.94);
-      --hud-cyan: #00f0ff;
-      --hud-gold: #fbbf24;
-      --hud-green: #10b981;
-      --hud-red: #ef4444;
-      --hud-border: #1e3a8a;
+    * {
+      box-sizing: border-box;
     }
 
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, sans-serif; }
-    body, html { width: 100%; height: 100%; background: #030712; overflow: hidden; }
-    #map { width: 100%; height: 100%; background: #000; }
+    html,
+    body {
+      margin: 0;
+      width: 100%;
+      height: 100%;
+      font-family: Tahoma, Arial, sans-serif;
+      background: #eef1f3;
+      color: #18232d;
+    }
 
-    /* Top Intelligence Bar */
-    .top-bar {
-      position: absolute;
-      top: 12px;
-      right: 15px;
-      z-index: 1000;
-      background: var(--hud-bg);
-      border: 1px solid var(--hud-cyan);
-      border-radius: 8px;
-      padding: 10px 18px;
+    body {
       display: flex;
-      align-items: center;
-      gap: 15px;
-      box-shadow: 0 0 20px rgba(0, 240, 255, 0.25);
-      color: #fff;
-    }
-    .top-bar h1 { font-size: 14pt; color: var(--hud-cyan); letter-spacing: 0.5px; }
-    .status-badge {
-      background: rgba(16, 185, 129, 0.2);
-      border: 1px solid var(--hud-green);
-      color: var(--hud-green);
-      font-size: 8.5pt;
-      padding: 3px 8px;
-      border-radius: 4px;
-      font-family: monospace;
-      font-weight: bold;
+      flex-direction: column;
     }
 
-    /* Floating Tactical Intel Panel */
-    .intel-panel {
-      position: absolute;
-      top: 75px;
-      right: 15px;
-      width: 380px;
-      max-height: calc(100% - 95px);
-      z-index: 1000;
-      background: var(--hud-bg);
-      border: 1px solid #334155;
-      border-radius: 8px;
-      padding: 15px;
-      color: #f8fafc;
-      box-shadow: 0 8px 32px rgba(0,0,0,0.85);
-      overflow-y: auto;
-      backdrop-filter: blur(10px);
-    }
-    .intel-title {
-      font-size: 13pt;
-      font-weight: bold;
-      color: var(--hud-cyan);
-      border-bottom: 1px solid #1e293b;
-      padding-bottom: 8px;
-      margin-bottom: 12px;
+    header {
+      min-height: 72px;
+      background: #102437;
+      color: white;
+      padding: 12px 18px;
       display: flex;
       align-items: center;
       justify-content: space-between;
+      gap: 15px;
+      flex-wrap: wrap;
+      border-bottom: 3px solid #c6ccd1;
     }
 
-    /* MGRS Box */
-    .mgrs-card {
-      background: rgba(15, 23, 42, 0.85);
-      border: 1px solid #0284c7;
-      border-radius: 6px;
-      padding: 10px;
-      margin-bottom: 12px;
-    }
-    .mgrs-code {
-      font-family: 'Consolas', 'Courier New', monospace;
-      font-size: 13pt;
-      font-weight: bold;
-      color: var(--hud-green);
-      letter-spacing: 1.5px;
-      direction: ltr;
-      display: inline-block;
+    header h1 {
+      margin: 0;
+      font-size: 29px;
     }
 
-    /* Cardinal Directions Grid */
-    .cardinal-grid {
-      display: grid;
-      grid-template-columns: 1fr;
-      gap: 6px;
-      margin-top: 10px;
-      background: rgba(15, 23, 42, 0.7);
-      border: 1px solid #334155;
-      border-radius: 6px;
-      padding: 8px;
+    header .sub {
+      color: #ddb65f;
+      font-size: 12px;
+      margin-top: 5px;
     }
-    .cardinal-item {
-      display: flex;
-      font-size: 9pt;
-      line-height: 1.4;
-      padding: 4px 0;
-      border-bottom: 1px solid #1e293b;
-    }
-    .cardinal-item:last-child { border-bottom: none; }
-    .cardinal-dir {
-      width: 65px;
-      font-weight: bold;
-      color: var(--hud-gold);
-      flex-shrink: 0;
-    }
-    .cardinal-desc { color: #cbd5e1; }
 
-    /* Tactical Marker on Map */
-    .military-pin {
-      position: relative;
-      background: rgba(6, 11, 25, 0.92);
-      border: 1.5px solid var(--hud-cyan);
-      border-radius: 6px;
-      padding: 4px 8px;
-      color: #fff;
+    header .doc {
       font-size: 11px;
-      font-weight: bold;
-      text-align: center;
-      box-shadow: 0 0 12px rgba(0, 240, 255, 0.4);
-      white-space: nowrap;
-      cursor: pointer;
-      transition: all 0.2s;
-    }
-    .military-pin:hover {
-      transform: scale(1.08);
-      border-color: #fff;
-      box-shadow: 0 0 20px rgba(0, 240, 255, 0.8);
-    }
-    .military-pin .mgrs-sub {
-      color: var(--hud-green);
-      font-family: monospace;
-      font-size: 9px;
-      display: block;
+      color: #d9e0e6;
     }
 
-    /* Fast Selection Bar */
-    .quick-list {
+    #map {
+      flex: 1;
+      min-height: 650px;
+      width: 100%;
+      background: #bfc7cd;
+    }
+
+    .info {
+      position: absolute;
+      top: 92px;
+      right: 14px;
+      z-index: 1000;
+      width: 300px;
+      max-height: calc(100vh - 115px);
+      overflow: auto;
+
+      background: rgba(255,255,255,.94);
+      border: 1px solid #cbd2d7;
+      border-radius: 12px;
+      padding: 12px;
+
+      box-shadow: 0 4px 18px rgba(0,0,0,.18);
+    }
+
+    .info h2 {
+      margin: 0 0 10px;
+      color: #102437;
+      font-size: 15px;
+      border-bottom: 1px solid #d9dfe3;
+      padding-bottom: 7px;
+    }
+
+    .row {
       display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: 5px;
-      margin-top: 12px;
+      grid-template-columns: 110px 1fr;
+      gap: 8px;
+      font-size: 12px;
+      padding: 6px 0;
+      border-bottom: 1px solid #edf0f2;
     }
-    .q-btn {
-      background: #1e293b;
-      border: 1px solid #475569;
-      color: #cbd5e1;
-      padding: 6px;
-      border-radius: 4px;
-      font-size: 8.5pt;
-      cursor: pointer;
+
+    .row span {
+      color: #6a7680;
+    }
+
+    .row b {
+      font-weight: 700;
+    }
+
+    .ltr {
+      direction: ltr;
       text-align: center;
-      transition: 0.2s;
+      font-family: monospace;
     }
-    .q-btn:hover {
-      background: var(--hud-cyan);
-      color: #030712;
+
+    #neighbor-list,
+    #subdistrict-list {
+      font-size: 12px;
+      line-height: 1.7;
+    }
+
+    .item {
+      padding: 6px 4px;
+      border-bottom: 1px solid #edf0f2;
+    }
+
+    .note {
+      margin-top: 10px;
+      padding: 8px;
+      border: 1px solid #e5ce92;
+      background: #fff7e6;
+      border-radius: 8px;
+      font-size: 11px;
+      line-height: 1.6;
+    }
+
+    .status {
+      margin-top: 8px;
+      font-size: 11px;
+      color: #64717b;
+      line-height: 1.5;
+    }
+
+    .district-label {
+      background: #102437;
+      color: white;
+      padding: 5px 9px;
+      border-radius: 6px;
+      border: 1px solid #d7af59;
+      white-space: nowrap;
       font-weight: bold;
+      font-size: 13px;
+      box-shadow: 0 2px 5px rgba(0,0,0,.35);
+    }
+
+    .neighbor-label {
+      background: rgba(15,30,45,.78);
+      color: white;
+      padding: 4px 7px;
+      border-radius: 5px;
+      border: 1px solid rgba(255,255,255,.75);
+      white-space: nowrap;
+      font-weight: bold;
+      font-size: 12px;
+      text-shadow: 0 1px 2px #000;
+    }
+
+    .leaflet-div-icon {
+      background: transparent;
+      border: none;
+    }
+
+    .legend {
+      position: absolute;
+      left: 14px;
+      bottom: 22px;
+      z-index: 1000;
+
+      background: rgba(13,28,42,.88);
+      color: white;
+      padding: 8px 11px;
+      border-radius: 8px;
+      font-size: 11px;
+    }
+
+    .legend div {
+      margin: 4px 0;
+    }
+
+    .line {
+      display: inline-block;
+      width: 28px;
+      height: 4px;
+      margin-left: 6px;
+      vertical-align: middle;
+    }
+
+    .mosul {
+      background: #ffb52e;
+    }
+
+    .neighbor {
+      background: white;
+    }
+
+    .sub {
+      background: #f3dc6f;
+    }
+
+    @media (max-width: 800px) {
+      .info {
+        position: static;
+        width: 100%;
+        max-height: none;
+        border-radius: 0;
+      }
+
+      #map {
+        min-height: 70vh;
+      }
+
+      .legend {
+        display: none;
+      }
     }
   </style>
 </head>
+
 <body>
 
-  <!-- Top HUD Bar -->
-  <div class="top-bar">
-    <span class="status-badge"><i class="fa-solid fa-satellite"></i> ESRI SATELLITE LIVE</span>
-    <div>
-      <h1>منظومة الاستطلاع والحدود الإدارية - نينوى</h1>
-      <div style="font-size: 8pt; color: #94a3b8;">إحداثيات تكتيكية MGRS • المعايرة الجغرافية WGS84</div>
-    </div>
+<header>
+  <div>
+    <h1>قضاء الموصل</h1>
+    <div class="sub">MOSUL DISTRICT — GIS / SATELLITE</div>
   </div>
 
-  <!-- Detail Dashboard -->
-  <div class="intel-panel">
-    <div class="intel-title" id="d-name">
-      <span><i class="fa-solid fa-crosshairs"></i> قضاء الموصل (المركز)</span>
-      <span style="font-size: 8.5pt; color: var(--hud-gold);">المركز الإداري</span>
-    </div>
+  <div class="doc">
+    NIN-GEO-2026-001
+  </div>
+</header>
 
-    <div class="mgrs-card">
-      <div style="font-size: 8.5pt; color: var(--hud-cyan); font-weight: bold; margin-bottom: 2px;">إحداثي الشبكة العسكرية (MGRS):</div>
-      <div class="mgrs-code" id="d-mgrs">38S LF 33535 23812</div>
-      <div style="font-size: 8pt; color: #94a3b8; margin-top: 4px;" id="d-meta">
-        النطاق: <b>Zone 38S</b> | المساحة: <b>4,471 كم²</b>
-      </div>
-    </div>
 
-    <div style="margin-bottom: 8px;">
-      <div style="font-size: 9pt; color: var(--hud-cyan); font-weight: bold;">النواحي والوحدات الإدارية:</div>
-      <div style="font-size: 9pt; color: #e2e8f0; margin-top: 2px;" id="d-nawahi">
-        مدينة الموصل، القيارة، الشورى، حمام العليل، المحلبية، بعشيقة
-      </div>
-    </div>
+<div id="map"></div>
 
-    <div class="cardinal-grid">
-      <div style="font-weight: bold; color: var(--hud-cyan); font-size: 8.5pt; margin-bottom: 2px;">الحدود العملياتية من الاتجاهات الأربعة:</div>
-      <div class="cardinal-item"><span class="cardinal-dir">⬆ شمالاً:</span><span class="cardinal-desc" id="d-north">قضاء تلكيف وقضاء الشيخان</span></div>
-      <div class="cardinal-item"><span class="cardinal-dir">⬇ جنوباً:</span><span class="cardinal-desc" id="d-south">قضاء القيارة والشورى وحدود محافظة صلاح الدين</span></div>
-      <div class="cardinal-item"><span class="cardinal-dir">➡ شرقاً:</span><span class="cardinal-desc" id="d-east">قضاء الحمدانية ومحافظة أربيل</span></div>
-      <div class="cardinal-item"><span class="cardinal-dir">⬅ غرباً:</span><span class="cardinal-desc" id="d-west">قضاء تلعفر وناحية المحلبية</span></div>
-    </div>
 
-    <div style="margin-top: 15px; border-top: 1px solid #334155; padding-top: 10px;">
-      <div style="font-size: 8.5pt; color: var(--hud-cyan); font-weight: bold; margin-bottom: 6px;">انتقال سريع لقواطع الأقضية:</div>
-      <div class="quick-list" id="quickButtons"></div>
-    </div>
+<div class="info">
+
+  <h2>المرجع الجغرافي</h2>
+
+  <div class="row">
+    <span>المحافظة</span>
+    <b>نينوى</b>
   </div>
 
-  <!-- Map Container -->
-  <div id="map"></div>
+  <div class="row">
+    <span>الوحدة</span>
+    <b>قضاء الموصل — ADM2</b>
+  </div>
 
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-  <script>
-    const map = L.map('map', {
-      center: [36.15, 42.60],
-      zoom: 8,
-      minZoom: 7,
-      maxZoom: 18,
-      zoomControl: false
+  <div class="row">
+    <span>MGRS</span>
+    <b id="mgrs" class="ltr">—</b>
+  </div>
+
+  <div class="row">
+    <span>المساحة</span>
+    <b id="area">—</b>
+  </div>
+
+
+  <h2 style="margin-top:15px">
+    الأقضية التي تحد الموصل
+  </h2>
+
+  <div id="neighbor-list">
+    جارٍ التحميل...
+  </div>
+
+
+  <h2 style="margin-top:15px">
+    النواحي ADM3
+  </h2>
+
+  <div id="subdistrict-list">
+    جارٍ التحميل...
+  </div>
+
+
+  <div class="note">
+    <b>بعشيقة ناحية وليست قضاء.</b>
+    لذلك لن تظهر ضمن الأقضية المحيطة.
+    وإذا كانت موجودة في المصدر فستظهر فقط ضمن طبقة ADM3.
+  </div>
+
+  <div id="status" class="status">
+    تحميل بيانات GIS...
+  </div>
+
+</div>
+
+
+<div class="legend">
+  <div>
+    <i class="line mosul"></i>
+    حد قضاء الموصل
+  </div>
+
+  <div>
+    <i class="line neighbor"></i>
+    حدود الأقضية المجاورة
+  </div>
+
+  <div>
+    <i class="line sub"></i>
+    حدود النواحي
+  </div>
+</div>
+
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<script src="https://unpkg.com/@turf/turf@7.2.0/turf.min.js"></script>
+
+<script src="https://cdn.jsdelivr.net/npm/mgrs@2.1.0/dist/mgrs.min.js"></script>
+
+
+<script>
+
+/* =========================================================
+   إعدادات ArcGIS
+========================================================= */
+
+const SERVICE =
+"https://services8.arcgis.com/BuDSiwZVG3gNaQUz/ArcGIS/rest/services/irq_administrative_divisions_shapefiles/FeatureServer";
+
+const ADM2 = 4;
+const ADM3 = 5;
+
+
+/* =========================================================
+   إنشاء الخريطة
+========================================================= */
+
+const map = L.map("map", {
+  zoomControl: true,
+  preferCanvas: false
+});
+
+
+/* =========================================================
+   صورة أقمار صناعية فعلية
+========================================================= */
+
+L.tileLayer(
+  "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+  {
+    maxZoom: 19,
+
+    attribution:
+      "Imagery © Esri, Maxar, Earthstar Geographics and contributors"
+  }
+).addTo(map);
+
+
+L.control.scale({
+  imperial: false
+}).addTo(map);
+
+
+
+/* =========================================================
+   دوال مساعدة
+========================================================= */
+
+async function getGeoJSON(layer, where) {
+
+  const params =
+    new URLSearchParams({
+
+      where: where,
+
+      outFields: "*",
+
+      returnGeometry: "true",
+
+      outSR: "4326",
+
+      f: "geojson"
+
     });
 
-    L.control.zoom({ position: 'topleft' }).addTo(map);
 
-    // High-Resolution Satellite Basemap
-    const esriSatellite = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
-      maxZoom: 19,
-      attribution: 'Esri Satellite'
-    }).addTo(map);
+  const url =
+    `${SERVICE}/${layer}/query?${params}`;
 
-    // Boundaries and Reference Overlay
-    const esriBoundaries = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', {
-      maxZoom: 19,
-      opacity: 0.75
-    }).addTo(map);
 
-    // Official Geographical Boundaries for all 10 Nineveh Districts
-    const districtsData = [
+  const response =
+    await fetch(url);
+
+
+  if (!response.ok) {
+
+    throw new Error(
+      "ArcGIS HTTP " + response.status
+    );
+
+  }
+
+
+  const data =
+    await response.json();
+
+
+  if (data.error) {
+
+    throw new Error(
+      data.error.message
+    );
+
+  }
+
+
+  return data;
+
+}
+
+
+
+function centerPoint(feature) {
+
+  return turf
+    .pointOnFeature(feature)
+    .geometry
+    .coordinates;
+
+}
+
+
+
+function getMGRS(feature) {
+
+  const [lon, lat] =
+    centerPoint(feature);
+
+
+  const raw =
+    mgrs
+      .forward(
+        [lon, lat],
+        4
+      )
+      .toUpperCase()
+      .replace(/\s+/g, "");
+
+
+  const m =
+    raw.match(
+      /^(\d{1,2}[C-X])([A-Z]{2})(\d+)$/
+    );
+
+
+  if (!m)
+    return raw;
+
+
+  const digits =
+    m[3];
+
+
+  const half =
+    digits.length / 2;
+
+
+  return (
+    m[1] +
+    " " +
+    m[2] +
+    " " +
+    digits.slice(0, half) +
+    " " +
+    digits.slice(half)
+  );
+
+}
+
+
+
+function addTextLabel(
+  feature,
+  text,
+  cssClass
+) {
+
+  const [lon, lat] =
+    centerPoint(feature);
+
+
+  const marker =
+    L.marker(
+      [lat, lon],
       {
-        id: "baaj",
-        name: "قضاء البعاج",
-        type: "قاطع البادية الغربية",
-        mgrs: "37S GV 45569 79719",
-        utm: "Zone 37S",
-        area: "9,150 كم² (الأكبر مساحة)",
-        center: [35.85, 41.72],
-        north: "قضاء سنجار وقضاء تلعفر",
-        south: "محافظة الأنبار (قضاء القائم وصحراء الجزيرة)",
-        east: "قضاء الحضر والحدود الإدارية لبادية الجزيرة",
-        west: "الحدود الدولية مع سوريا (دير الزور والحسكة)",
-        nawahi: "مركز قضاء البعاج، ناحية تل صفوك، أم جريس",
-        color: "#f59e0b",
-        poly: [
-          [36.12, 41.32], [36.12, 42.15], [35.95, 42.28], [35.50, 42.28],
-          [35.15, 41.95], [35.15, 41.32], [36.12, 41.32]
-        ]
-      },
-      {
-        id: "hadhar",
-        name: "قضاء الحضر",
-        type: "قاطع وادي الثرثار والجنوب",
-        mgrs: "38S KE 93267 41537",
-        utm: "Zone 38S",
-        area: "8,780 كم²",
-        center: [35.55, 42.68],
-        north: "قضاء الموصل وقضاء تلعفر",
-        south: "محافظة صلاح الدين (قضاء بيجي ووادي الثرثار)",
-        east: "مجرى نهر دجلة وقضاء الشرقاط (صلاح الدين)",
-        west: "قضاء البعاج وبادية الجزيرة الغربية",
-        nawahi: "مركز قضاء الحضر (المملكة الأثرية)، ناحية تل عبطة",
-        color: "#eab308",
-        poly: [
-          [36.12, 42.15], [36.08, 42.75], [35.85, 43.10], [35.45, 43.25],
-          [35.12, 42.85], [35.15, 42.28], [35.50, 42.28], [35.95, 42.28],
-          [36.12, 42.15]
-        ]
-      },
-      {
-        id: "sinjar",
-        name: "قضاء سنجار",
-        type: "القاطع الجبلي الغربي",
-        mgrs: "37S GA 56928 23355",
-        utm: "Zone 37S",
-        area: "3,120 كم²",
-        center: [36.32, 41.86],
-        north: "الحدود الدولية مع سوريا (محافظة الحسكة)",
-        south: "قضاء البعاج وبادية الجزيرة",
-        east: "قضاء تلعفر (ناحية العياضية)",
-        west: "الحدود الدولية مع سوريا (معبر اليعربية)",
-        nawahi: "مركز قضاء سنجار، ناحية سنوني (الشمال)، القحطانية",
-        color: "#3b82f6",
-        poly: [
-          [36.55, 41.32], [36.55, 42.12], [36.12, 42.12], [36.12, 41.32],
-          [36.55, 41.32]
-        ]
-      },
-      {
-        id: "tal_afar",
-        name: "قضاء تلعفر",
-        type: "قاطع الشمال الغربي والمنفذ الدولي",
-        mgrs: "38S KF 71158 28676",
-        utm: "Zone 38S",
-        area: "4,453 كم²",
-        center: [36.42, 42.45],
-        north: "محافظة دهوك (زاخو وسميل) ومثلث فيشخابور",
-        south: "قضاء الحضر وقضاء البعاج",
-        east: "قضاء الموصل وقضاء تلكيف",
-        west: "قضاء سنجار والحدود السورية الدولية",
-        nawahi: "مركز تلعفر، ربيعة (المنفذ الدولي)، زمار، العياضية",
-        color: "#06b6d4",
-        poly: [
-          [36.95, 42.12], [36.98, 42.65], [36.75, 42.85], [36.45, 42.82],
-          [36.18, 42.68], [36.08, 42.15], [36.55, 42.12], [36.95, 42.12]
-        ]
-      },
-      {
-        id: "mosul",
-        name: "قضاء الموصل (المركز)",
-        type: "المركز الإداري ومحور دجلة",
-        mgrs: "38S LF 33535 23812",
-        utm: "Zone 38S",
-        area: "4,471 كم²",
-        center: [36.28, 43.12],
-        north: "قضاء تلكيف وقضاء الشيخان",
-        south: "قضاء القيارة والشورى وحدود صلاح الدين",
-        east: "قضاء الحمدانية ومحافظة أربيل",
-        west: "قضاء تلعفر وناحية المحلبية",
-        nawahi: "مدينة الموصل، القيارة، الشورى، حمام العليل، المحلبية، بعشيقة",
-        color: "#00f0ff",
-        poly: [
-          [36.48, 42.82], [36.55, 43.15], [36.48, 43.32], [36.32, 43.36],
-          [36.15, 43.36], [35.85, 43.28], [35.70, 43.22], [35.85, 43.02],
-          [36.08, 42.75], [36.28, 42.80], [36.48, 42.82]
-        ]
-      },
-      {
-        id: "tel_kaif",
-        name: "قضاء تلكيف",
-        type: "قاطع سهل نينوى الشمالي",
-        mgrs: "38S LF 33668 40013",
-        utm: "Zone 38S",
-        area: "1,244 كم²",
-        center: [36.55, 43.12],
-        north: "محافظة دهوك (سميل وألقوش)",
-        south: "قضاء الموصل",
-        east: "قضاء الشيخان وجبل ألقوش",
-        west: "قضاء تلعفر وحوض سد الموصل",
-        nawahi: "مركز تلكيف، ناحية ألقوش، ناحية وانة (منطقة السد)",
-        color: "#10b981",
-        poly: [
-          [36.85, 42.82], [36.90, 43.12], [36.68, 43.30], [36.48, 43.32],
-          [36.48, 42.82], [36.75, 42.85], [36.85, 42.82]
-        ]
-      },
-      {
-        id: "sheikhan",
-        name: "قضاء الشيخان",
-        type: "قاطع المرتفعات الشمالية الشرقية",
-        mgrs: "38S LF 52405 61422",
-        utm: "Zone 38S",
-        area: "1,260 كم²",
-        center: [36.70, 43.35],
-        north: "محافظة دهوك (قضاء العمادية)",
-        south: "قضاء الحمدانية وقضاء الموصل",
-        east: "قضاء عقرة ومجرى نهر الخازر",
-        west: "قضاء تلكيف وجبل القوش",
-        nawahi: "مركز عين سفني، قصروك، زيلكان، لالش",
-        color: "#22c55e",
-        poly: [
-          [36.90, 43.12], [36.92, 43.52], [36.62, 43.60], [36.48, 43.50],
-          [36.68, 43.30], [36.90, 43.12]
-        ]
-      },
-      {
-        id: "hamdaniya",
-        name: "قضاء الحمدانية",
-        type: "قاطع سهل نينوى الشرقي",
-        mgrs: "38S LF 54129 15230",
-        utm: "Zone 38S",
-        area: "1,120 كم²",
-        center: [36.26, 43.38],
-        north: "قضاء تلكيف وقضاء الشيخان",
-        south: "قضاء مخمور ونهر الزاب الكبير",
-        east: "محافظة أربيل (قضاء خبات)",
-        west: "قضاء الموصل (الجانب الأيسر)",
-        nawahi: "قره قوش (بخديدا)، برطلة، النمرود (كالح التاريخية)",
-        color: "#8b5cf6",
-        poly: [
-          [36.48, 43.32], [36.48, 43.50], [36.22, 43.62], [36.08, 43.42],
-          [36.15, 43.36], [36.32, 43.36], [36.48, 43.32]
-        ]
-      },
-      {
-        id: "makhmour",
-        name: "قضاء مخمور",
-        type: "قاطع الجنوب الشرقي والزاب الكبير",
-        mgrs: "38S LE 72102 59805",
-        utm: "Zone 38S",
-        area: "2,680 كم²",
-        center: [35.78, 43.60],
-        north: "قضاء الحمدانية ونهر الزاب الكبير",
-        south: "محافظة كركوك (قضاء الدبس والحويجة)",
-        east: "محافظة أربيل وسهل قراج",
-        west: "مجرى نهر دجلة وقضاء القيارة",
-        nawahi: "مركز مخمور، ديبكة، قراج، كوير",
-        color: "#ec4899",
-        poly: [
-          [36.08, 43.42], [36.22, 43.62], [35.92, 44.05], [35.52, 43.75],
-          [35.65, 43.25], [35.85, 43.28], [36.08, 43.42]
-        ]
-      },
-      {
-        id: "aqra",
-        name: "قضاء عقرة",
-        type: "القاطع الجبلي الشمالي الشرقي",
-        mgrs: "38S MF 01263 67155",
-        utm: "Zone 38S",
-        area: "1,795 كم²",
-        center: [36.75, 43.88],
-        north: "محافظة دهوك",
-        south: "محافظة أربيل ومجرى نهر الزاب الكبير",
-        east: "محافظة أربيل (شقلاوة ورواندز)",
-        west: "قضاء الشيخان ونهر الخازر",
-        nawahi: "مركز مدينة عقرة، بجيل، دينارتة، گردسين",
-        color: "#d946ef",
-        poly: [
-          [36.98, 43.55], [36.98, 44.25], [36.55, 44.25], [36.45, 43.72],
-          [36.62, 43.60], [36.92, 43.52], [36.98, 43.55]
-        ]
+
+        interactive: false,
+
+        icon:
+          L.divIcon({
+
+            className: "",
+
+            html:
+              `<div class="${cssClass}">
+                ${text}
+              </div>`
+
+          })
+
       }
-    ];
+    );
 
-    function updateDetails(d) {
-      document.getElementById('d-name').innerHTML = `<span><i class="fa-solid fa-crosshairs"></i> ${d.name}</span><span style="font-size:8.5pt; color:var(--hud-gold);">${d.type}</span>`;
-      document.getElementById('d-mgrs').innerText = d.mgrs;
-      document.getElementById('d-meta').innerHTML = `النطاق: <b>${d.utm}</b> | المساحة: <b>${d.area}</b>`;
-      document.getElementById('d-nawahi').innerText = d.nawahi;
-      document.getElementById('d-north').innerText = d.north;
-      document.getElementById('d-south').innerText = d.south;
-      document.getElementById('d-east').innerText = d.east;
-      document.getElementById('d-west').innerText = d.west;
+
+  marker.addTo(map);
+
+}
+
+
+
+/* =========================================================
+   1 ـ قضاء الموصل ADM2
+========================================================= */
+
+async function loadMosul() {
+
+  const where =
+    "ADM2_AR='الموصل'";
+
+
+  const data =
+    await getGeoJSON(
+      ADM2,
+      where
+    );
+
+
+  if (!data.features.length) {
+
+    throw new Error(
+      "لم يتم العثور على قضاء الموصل"
+    );
+
+  }
+
+
+  const mosul =
+    data.features[0];
+
+
+  const layer =
+    L.geoJSON(
+      data,
+      {
+
+        style: {
+
+          color: "#ffb52e",
+
+          weight: 5,
+
+          fillColor: "#ffb52e",
+
+          fillOpacity: 0.04
+
+        }
+
+      }
+    )
+    .addTo(map);
+
+
+  map.fitBounds(
+    layer.getBounds(),
+    {
+      padding: [30,30]
+    }
+  );
+
+
+  addTextLabel(
+    mosul,
+    "قضاء الموصل",
+    "district-label"
+  );
+
+
+  document
+    .getElementById("mgrs")
+    .textContent =
+      getMGRS(mosul);
+
+
+  const area =
+    turf.area(mosul) /
+    1000000;
+
+
+  document
+    .getElementById("area")
+    .textContent =
+      area.toLocaleString(
+        "ar-IQ",
+        {
+          maximumFractionDigits: 1
+        }
+      )
+      +
+      " كم²";
+
+
+  return mosul;
+
+}
+
+
+
+/* =========================================================
+   2 ـ النواحي داخل قضاء الموصل ADM3
+========================================================= */
+
+async function loadSubdistricts() {
+
+  const where =
+    "ADM2_AR='الموصل'";
+
+
+  const data =
+    await getGeoJSON(
+      ADM3,
+      where
+    );
+
+
+  L.geoJSON(
+    data,
+    {
+
+      style: {
+
+        color: "#f3dc6f",
+
+        weight: 1.6,
+
+        fillOpacity: 0
+
+      }
+
+    }
+  )
+  .addTo(map);
+
+
+  const box =
+    document
+      .getElementById(
+        "subdistrict-list"
+      );
+
+
+  box.innerHTML = "";
+
+
+  data.features
+    .sort(
+      (a,b) =>
+
+        (a.properties.ADM3_AR || "")
+        .localeCompare(
+          b.properties.ADM3_AR || "",
+          "ar"
+        )
+
+    )
+    .forEach(
+      feature => {
+
+        const name =
+          feature.properties.ADM3_AR ||
+          feature.properties.ADM3_EN;
+
+
+        const div =
+          document.createElement(
+            "div"
+          );
+
+
+        div.className =
+          "item";
+
+
+        div.textContent =
+          "ناحية " + name;
+
+
+        box.appendChild(div);
+
+      }
+    );
+
+}
+
+
+
+/* =========================================================
+   3 ـ الأقضية المجاورة
+========================================================= */
+
+async function loadNeighbors(
+  mosulFeature
+) {
+
+  /*
+    نحصل أولاً على كل أقضية نينوى.
+    لا نكتب أسماء الجوار يدويًا.
+  */
+
+  const nineveh =
+    await getGeoJSON(
+      ADM2,
+      "ADM1_AR='نينوى'"
+    );
+
+
+  /*
+    لأن مخمور قد يختلف تصنيفها في بعض مصادر GIS،
+    نحاول إحضارها أيضًا بشكل مستقل.
+  */
+
+  let makhmour = {
+    features: []
+  };
+
+
+  try {
+
+    makhmour =
+      await getGeoJSON(
+        ADM2,
+        "ADM2_AR='مخمور'"
+      );
+
+  }
+  catch (e) {
+
+    console.log(
+      "Makhmour optional query failed"
+    );
+
+  }
+
+
+  const candidates = [
+
+    ...nineveh.features,
+
+    ...makhmour.features
+
+  ];
+
+
+  const seen =
+    new Set();
+
+
+  const neighbors =
+    [];
+
+
+  for (
+    const feature
+    of candidates
+  ) {
+
+
+    const name =
+      feature.properties.ADM2_AR ||
+      feature.properties.ADM2_EN;
+
+
+    if (!name)
+      continue;
+
+
+    if (name === "الموصل")
+      continue;
+
+
+    /*
+      منع بعشيقة من الظهور كقضاء
+      حتى لو حصل خطأ في أي مصدر.
+    */
+
+    if (
+      name.includes("بعشيقة") ||
+      name.toLowerCase()
+          .includes("baashiqa")
+    )
+      continue;
+
+
+    /*
+      نختبر إذا كان القضاء يلامس
+      أو يتقاطع مع حدود الموصل.
+    */
+
+    let touching = false;
+
+
+    try {
+
+      touching =
+        turf.booleanIntersects(
+          mosulFeature,
+          feature
+        );
+
+    }
+    catch (e) {
+
+      touching = false;
+
     }
 
-    const quickList = document.getElementById('quickButtons');
 
-    districtsData.forEach(d => {
-      // 1. Boundary Polygon Layer (High visibility military style)
-      const poly = L.polygon(d.poly, {
-        color: d.color,
-        weight: 2.5,
-        opacity: 1,
-        fillColor: d.color,
-        fillOpacity: 0.22,
-        dashArray: '5, 5'
-      }).addTo(map);
+    if (!touching)
+      continue;
 
-      poly.on('mouseover', function() {
-        this.setStyle({ fillOpacity: 0.45, weight: 3.5, dashArray: '' });
-      });
 
-      poly.on('mouseout', function() {
-        this.setStyle({ fillOpacity: 0.22, weight: 2.5, dashArray: '5, 5' });
-      });
+    if (seen.has(name))
+      continue;
 
-      poly.on('click', () => {
-        updateDetails(d);
-        map.flyTo(d.center, 10, { duration: 1 });
-      });
 
-      // 2. Military Grid Tactical Pin
-      const pinHtml = `
-        <div class="military-pin" style="border-color:${d.color};">
-          <div>${d.name.replace('قضاء ', '')}</div>
-          <span class="mgrs-sub">${d.mgrs.split(' ')[0]} ${d.mgrs.split(' ')[1]}</span>
-        </div>
-      `;
-      const pinIcon = L.divIcon({
-        className: 'custom-mil-pin',
-        html: pinHtml,
-        iconSize: [100, 36],
-        iconAnchor: [50, 18]
-      });
+    seen.add(name);
 
-      const marker = L.marker(d.center, { icon: pinIcon }).addTo(map);
-      marker.on('click', () => {
-        updateDetails(d);
-        map.flyTo(d.center, 10, { duration: 1 });
-      });
 
-      // 3. Quick Button
-      const btn = document.createElement('button');
-      btn.className = 'q-btn';
-      btn.innerText = d.name.replace('قضاء ', '');
-      btn.onclick = () => {
-        updateDetails(d);
-        map.flyTo(d.center, 10, { duration: 1 });
-      };
-      quickList.appendChild(btn);
-    });
+    neighbors.push(
+      feature
+    );
 
-    // Syrian Border Strategic International Boundary Line
-    L.polyline([[36.95, 42.12], [36.55, 41.32], [35.15, 41.32]], {
-      color: '#ef4444',
-      weight: 4,
-      opacity: 0.95
-    }).addTo(map).bindTooltip("خط الحدود الدولية مع سوريا (الشريط الغربي)", { sticky: true });
 
-  </script>
+  }
+
+
+
+  /*
+    رسم الأقضية المجاورة
+  */
+
+  for (
+    const feature
+    of neighbors
+  ) {
+
+
+    const name =
+      feature.properties.ADM2_AR ||
+      feature.properties.ADM2_EN;
+
+
+    L.geoJSON(
+      feature,
+      {
+
+        style: {
+
+          color: "#ffffff",
+
+          weight: 2.5,
+
+          dashArray:
+            "8 6",
+
+          fillOpacity: 0
+
+        }
+
+      }
+    )
+    .addTo(map);
+
+
+
+    addTextLabel(
+      feature,
+      "قضاء " + name,
+      "neighbor-label"
+    );
+
+  }
+
+
+
+  /*
+    قائمة جانبية
+  */
+
+  const list =
+    document
+      .getElementById(
+        "neighbor-list"
+      );
+
+
+  list.innerHTML = "";
+
+
+  if (!neighbors.length) {
+
+    list.textContent =
+      "لم يتم تحديد الجوار تلقائيًا.";
+
+    return;
+
+  }
+
+
+  neighbors.forEach(
+    feature => {
+
+
+      const name =
+        feature.properties.ADM2_AR ||
+        feature.properties.ADM2_EN;
+
+
+      const div =
+        document.createElement(
+          "div"
+        );
+
+
+      div.className =
+        "item";
+
+
+      div.textContent =
+        "قضاء " + name;
+
+
+      list.appendChild(
+        div
+      );
+
+
+    }
+  );
+
+}
+
+
+
+/* =========================================================
+   تشغيل البرنامج
+========================================================= */
+
+async function start() {
+
+  const status =
+    document
+      .getElementById(
+        "status"
+      );
+
+
+  try {
+
+
+    status.textContent =
+      "تحميل حد قضاء الموصل...";
+
+
+    const mosul =
+      await loadMosul();
+
+
+
+    status.textContent =
+      "تحميل النواحي...";
+
+
+    await loadSubdistricts();
+
+
+
+    status.textContent =
+      "تحديد الأقضية المجاورة...";
+
+
+    await loadNeighbors(
+      mosul
+    );
+
+
+
+    status.textContent =
+      "جاهز — GIS / Satellite / ADM2 / ADM3";
+
+
+  }
+  catch (error) {
+
+
+    console.error(
+      error
+    );
+
+
+    status.textContent =
+      "خطأ: " +
+      error.message;
+
+
+  }
+
+}
+
+
+start();
+
+</script>
+
 </body>
 </html>
-
