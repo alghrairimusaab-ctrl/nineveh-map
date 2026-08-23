@@ -2,273 +2,485 @@
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="UTF-8">
-  <title>خارطة أقضية محافظة نينوى الفضائية - نظام MGRS</title>
+  <title>نظام الاستطلاع الجغرافي - أقضية محافظة نينوى</title>
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <!-- Leaflet CSS -->
+  
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+  
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
-    body, html { width: 100%; height: 100%; background: #0b1120; overflow: hidden; }
+    :root {
+      --bg-panel: rgba(11, 19, 43, 0.92);
+      --border-glow: #38bdf8;
+      --mgrs-color: #34d399;
+      --text-main: #f8fafc;
+      --text-dim: #94a3b8;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, sans-serif; }
+    body, html { width: 100%; height: 100%; background: #070d19; overflow: hidden; }
     #map { width: 100%; height: 100%; }
 
-    /* Custom Header Overlay */
-    .map-header {
+    /* Top Military Header */
+    .intel-header {
       position: absolute;
       top: 15px;
-      right: 60px;
+      left: 15px;
       z-index: 1000;
-      background: rgba(15, 23, 42, 0.9);
-      backdrop-filter: blur(8px);
+      background: var(--bg-panel);
+      backdrop-filter: blur(10px);
       padding: 12px 20px;
-      border-radius: 10px;
-      border: 1px solid #38bdf8;
+      border-radius: 8px;
+      border: 1px solid var(--border-glow);
+      box-shadow: 0 4px 25px rgba(0,0,0,0.8);
+      color: var(--text-main);
+      display: flex;
+      align-items: center;
+      gap: 15px;
+    }
+    .intel-header h1 { font-size: 14pt; color: var(--border-glow); letter-spacing: 0.5px; }
+    .intel-header .badge-live {
+      background: #dc2626;
       color: #fff;
-      box-shadow: 0 4px 20px rgba(0,0,0,0.6);
-    }
-    .map-header h1 { font-size: 16pt; color: #38bdf8; margin-bottom: 3px; }
-    .map-header p { font-size: 9pt; color: #94a3b8; }
-
-    /* District Labels on Map */
-    .district-map-label {
-      background: rgba(15, 23, 42, 0.85);
-      border: 1px solid #38bdf8;
-      border-radius: 6px;
-      padding: 4px 8px;
-      color: #ffffff;
+      font-size: 8.5pt;
+      padding: 3px 8px;
+      border-radius: 4px;
       font-weight: bold;
-      font-size: 11px;
-      text-align: center;
-      box-shadow: 0 2px 8px rgba(0,0,0,0.5);
-      white-space: nowrap;
+      animation: pulse 1.5s infinite;
     }
-    .district-map-label span {
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
+
+    /* Side Intel Panel */
+    .intel-sidebar {
+      position: absolute;
+      top: 80px;
+      left: 15px;
+      width: 360px;
+      max-height: calc(100% - 100px);
+      z-index: 1000;
+      background: var(--bg-panel);
+      backdrop-filter: blur(12px);
+      border-radius: 8px;
+      border: 1px solid #334155;
+      padding: 16px;
+      color: var(--text-main);
+      box-shadow: 0 6px 30px rgba(0,0,0,0.85);
+      overflow-y: auto;
+      transition: all 0.3s ease;
+    }
+    .sidebar-title { font-size: 13pt; color: var(--border-glow); font-weight: bold; border-bottom: 1px solid #334155; padding-bottom: 6px; margin-bottom: 10px; }
+    
+    /* Professional Marker Pin on Map */
+    .tactical-marker {
+      background: rgba(15, 23, 42, 0.92);
+      border: 1.5px solid var(--border-glow);
+      border-radius: 6px;
+      padding: 5px 9px;
+      color: #fff;
+      font-size: 11px;
+      font-weight: bold;
+      text-align: center;
+      box-shadow: 0 3px 12px rgba(0,0,0,0.7);
+      white-space: nowrap;
+      pointer-events: auto;
+      cursor: pointer;
+      transform: translate(-50%, -50%);
+    }
+    .tactical-marker .d-name { color: #fff; font-size: 11.5px; display: block; }
+    .tactical-marker .d-mgrs { color: var(--mgrs-color); font-family: monospace; font-size: 9.5px; font-weight: bold; }
+    .tactical-marker::after {
+      content: '';
+      position: absolute;
+      bottom: -6px;
+      left: 50%;
+      transform: translateX(-50%);
+      border-width: 6px 6px 0;
+      border-style: solid;
+      border-color: var(--border-glow) transparent;
       display: block;
-      color: #34d399;
-      font-family: monospace;
-      font-size: 9.5px;
-      margin-top: 2px;
+      width: 0;
     }
 
-    /* Popup Styling */
-    .leaflet-popup-content-wrapper {
+    /* Cardinal Directions Overlay Indicator Box */
+    .cardinal-box {
       background: #0f172a;
-      color: #e2e8f0;
-      border-radius: 10px;
-      border: 1px solid #38bdf8;
-      direction: rtl;
-      text-align: right;
+      border: 1px solid #475569;
+      border-radius: 6px;
+      padding: 8px;
+      margin-top: 10px;
+      font-size: 9pt;
     }
-    .leaflet-popup-tip { background: #0f172a; }
-    .popup-title { font-size: 14pt; color: #38bdf8; font-weight: bold; border-bottom: 1px solid #334155; padding-bottom: 5px; margin-bottom: 8px; }
-    .popup-badge { background: #059669; color: #fff; padding: 2px 6px; border-radius: 4px; font-family: monospace; font-size: 10pt; display: inline-block; margin-bottom: 8px; }
-    .popup-table { width: 100%; font-size: 9pt; border-collapse: collapse; margin-top: 5px; }
-    .popup-table td { padding: 4px 0; border-bottom: 1px solid #1e293b; }
-    .popup-table td.lbl { color: #f59e0b; font-weight: bold; width: 65px; }
+    .cardinal-row { display: flex; justify-content: space-between; margin-bottom: 4px; padding-bottom: 3px; border-bottom: 1px solid #1e293b; }
+    .cardinal-label { color: #f59e0b; font-weight: bold; width: 65px; flex-shrink: 0; }
+    .cardinal-val { color: #cbd5e1; text-align: left; }
+
+    /* Custom Leaflet Tooltip */
+    .leaflet-tooltip-tactical {
+      background: #0f172a !important;
+      border: 1px solid var(--border-glow) !important;
+      color: #fff !important;
+      border-radius: 6px !important;
+      font-size: 10pt !important;
+      padding: 8px 12px !important;
+      box-shadow: 0 4px 15px rgba(0,0,0,0.7) !important;
+    }
+
+    /* Map Navigation Quick Select */
+    .quick-nav {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 6px;
+      margin-top: 10px;
+    }
+    .quick-btn {
+      background: #1e293b;
+      border: 1px solid #475569;
+      color: #cbd5e1;
+      padding: 6px;
+      border-radius: 4px;
+      font-size: 8.5pt;
+      cursor: pointer;
+      text-align: center;
+      transition: all 0.2s;
+    }
+    .quick-btn:hover { background: var(--border-glow); color: #0f172a; font-weight: bold; }
   </style>
 </head>
 <body>
 
-  <div class="map-header">
-    <h1>أقضية محافظة نينوى (Satellite Map)</h1>
-    <p>صور أقمار صناعية مباشرة • نظام الإحداثيات الشبكي العسكري MGRS والتأشيرات الإدارية</p>
+  <!-- Top Banner -->
+  <div class="intel-header">
+    <span class="badge-live">GIS • MGRS V2.0</span>
+    <div>
+      <h1>أطلس أقضية محافظة نينوى التكتيكي</h1>
+      <p style="font-size: 8.5pt; color: #94a3b8;">إحداثيات شبكية عسكرية WGS84 • تصوير فضائي مباشر Esri Clarity</p>
+    </div>
   </div>
 
+  <!-- Left Detail Panel -->
+  <div class="intel-sidebar" id="sidebar">
+    <div class="sidebar-title" id="panel-title"><i class="fa-solid fa-map-location-dot"></i> استطلاع الأقضية</div>
+    <div id="panel-content" style="font-size: 9.5pt; line-height: 1.6; color: #cbd5e1;">
+      انقر على أي قضاء أو علامة تكتيكية على الخريطة لعرض تفاصيل الإحداثيات والحدود والنواحي.
+    </div>
+
+    <div style="margin-top: 15px; border-top: 1px solid #334155; padding-top: 10px;">
+      <div style="font-size: 9pt; color: #38bdf8; font-weight: bold; margin-bottom: 6px;">انتقال سريع للقضاء:</div>
+      <div class="quick-nav" id="quickNav"></div>
+    </div>
+  </div>
+
+  <!-- Map Container -->
   <div id="map"></div>
 
-  <!-- Leaflet JS -->
+  <!-- Scripts -->
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script>
-    // Initialize Map Centered on Nineveh
-    const map = L.map('map').setView([36.35, 42.80], 8);
-
-    // Layer 1: High-Res Satellite Imagery (Esri World Imagery)
-    const satelliteLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+    // Initialize Map with Optimal View & Max Zoom Clarity
+    const map = L.map('map', {
+      center: [36.25, 42.75],
+      zoom: 8,
+      minZoom: 7,
       maxZoom: 18,
-      attribution: 'Esri Satellite & GIS Data'
+      zoomControl: false
+    });
+
+    L.control.zoom({ position: 'topright' }).addTo(map);
+
+    // Layer 1: Ultra High Resolution Satellite Imagery
+    const esriSatellite = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+      maxZoom: 19,
+      attribution: 'Esri Satellite HD'
     }).addTo(map);
 
-    // Layer 2: Hybrid Labels / Borders Layer (Esri Reference Overlay)
-    const referenceLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', {
-      maxZoom: 18
+    // Layer 2: Reference Places & Transportation Overlay
+    const esriLabels = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', {
+      maxZoom: 19,
+      opacity: 0.8
     }).addTo(map);
 
-    // Districts Data with Polygons, MGRS, Coordinates & Cardinal Borders
-    const districtsData = [
+    // Comprehensive Nineveh Districts GIS Database
+    const districts = [
       {
-        name: "قضاء الموصل (المركز الإداري)",
+        id: "mosul",
+        name: "قضاء الموصل (المركز)",
         mgrs: "38S LF 33535 23812",
+        utm: "Zone 38S",
         center: [36.345, 43.145],
-        area: "~4,471 كم²",
+        area: "4,471 كم²",
         north: "قضاء تلكيف وقضاء الشيخان",
-        south: "قضاء القيارة والحدود مع صلاح الدين",
-        east: "قضاء الحمدانية ومحافظة أربيل",
+        south: "قضاء القيارة والشورى وحدود محافظة صلاح الدين",
+        east: "قضاء الحمدانية ومحافظة أربيل (محور الخازر)",
         west: "قضاء تلعفر وناحية المحلبية",
-        nawahi: "القيارة، الشورى، حمام العليل، المحلبية، بعشيقة",
+        nawahi: "مدينة الموصل، القيارة، الشورى، حمام العليل، المحلبية، بعشيقة",
         color: "#0284c7",
-        poly: [[36.35, 42.80], [36.55, 42.85], [36.55, 43.30], [36.20, 43.40], [35.75, 43.25], [35.85, 43.00], [36.00, 42.35], [36.35, 42.80]]
+        poly: [
+          [36.42, 42.95], [36.52, 43.12], [36.50, 43.32], [36.38, 43.35],
+          [36.22, 43.38], [35.85, 43.30], [35.75, 43.20], [35.80, 42.90],
+          [36.05, 42.60], [36.25, 42.78], [36.42, 42.95]
+        ]
       },
       {
+        id: "tal_afar",
         name: "قضاء تلعفر",
         mgrs: "38S KF 71158 28676",
+        utm: "Zone 38S",
         center: [36.376, 42.449],
-        area: "~4,453 كم²",
-        north: "محافظة دهوك (زاخو وسميل)",
+        area: "4,453 كم²",
+        north: "محافظة دهوك (زاخو وسميل) ومحور فيشخابور",
         south: "قضاء الحضر وقضاء البعاج",
         east: "قضاء الموصل وقضاء تلكيف",
-        west: "قضاء سنجار والحدود السورية",
-        nawahi: "ربيعة (المنفذ الحدودي)، زمار، العياضية",
+        west: "قضاء سنجار وشريط الحدود السورية",
+        nawahi: "مركز تلعفر، ربيعة (المنفذ الدولي)، زمار، العياضية",
         color: "#0369a1",
-        poly: [[36.05, 42.05], [36.45, 42.05], [36.90, 42.15], [36.90, 42.75], [36.35, 42.80], [36.00, 42.35], [36.05, 42.05]]
+        poly: [
+          [36.85, 42.15], [36.95, 42.60], [36.75, 42.85], [36.45, 42.80],
+          [36.20, 42.65], [36.05, 42.30], [36.25, 42.05], [36.55, 42.05],
+          [36.85, 42.15]
+        ]
       },
       {
+        id: "sinjar",
         name: "قضاء سنجار",
         mgrs: "37S GA 56928 23355",
+        utm: "Zone 37S",
         center: [36.321, 41.862],
-        area: "~3,120 كم²",
-        north: "الحدود الدولية مع سوريا (الحسكة)",
-        south: "قضاء البعاج وبادية الجزيرة",
+        area: "3,120 كم²",
+        north: "الحدود الدولية مع سوريا (محافظة الحسكة)",
+        south: "قضاء البعاج وعمق بادية الجزيرة",
         east: "قضاء تلعفر (ناحية العياضية)",
-        west: "الحدود الدولية السورية (اليعربية)",
-        nawahi: "سنوني (الشمال)، القحطانية (تل عزير)",
+        west: "الحدود الدولية مع سوريا (معبر اليعربية)",
+        nawahi: "مركز سنجار، سنوني (الشمال)، القحطانية (تل عزير)",
         color: "#1e3a8a",
-        poly: [[36.05, 41.35], [36.45, 41.45], [36.45, 42.05], [36.05, 42.05], [36.05, 41.35]]
+        poly: [
+          [36.45, 41.35], [36.50, 42.05], [36.25, 42.05], [36.05, 42.10],
+          [36.05, 41.35], [36.45, 41.35]
+        ]
       },
       {
+        id: "baaj",
         name: "قضاء البعاج",
         mgrs: "37S GV 45569 79719",
+        utm: "Zone 37S",
         center: [35.931, 41.722],
-        area: "~9,150 كم² (المساحة الأكبر)",
+        area: "9,150 كم² (الأكبر مساحة)",
         north: "قضاء سنجار وقضاء تلعفر",
-        south: "محافظة الأنبار (قضاء القائم)",
-        east: "قضاء الحضر والبادية",
-        west: "الحدود الدولية مع سوريا (دير الزور)",
-        nawahi: "تل صفوك، أم جريس",
-        color: "#475569",
-        poly: [[35.30, 41.35], [36.05, 41.35], [36.05, 42.15], [35.50, 42.30], [35.30, 42.10], [35.30, 41.35]]
+        south: "محافظة الأنبار (قضاء القائم وصحراء الجزيرة)",
+        east: "قضاء الحضر وبادية نينوى الجنوبية",
+        west: "الحدود الدولية مع سوريا (دير الزور والحسكة)",
+        nawahi: "مركز البعاج، تل صفوك، أم جريس",
+        color: "#334155",
+        poly: [
+          [36.05, 41.35], [36.05, 42.10], [35.90, 42.30], [35.45, 42.30],
+          [35.30, 41.70], [35.30, 41.35], [36.05, 41.35]
+        ]
       },
       {
+        id: "hadhar",
         name: "قضاء الحضر",
         mgrs: "38S KE 93267 41537",
+        utm: "Zone 38S",
         center: [35.596, 42.718],
-        area: "~8,780 كم²",
+        area: "8,780 كم²",
         north: "قضاء الموصل وقضاء تلعفر",
-        south: "محافظة صلاح الدين (بيجي)",
-        east: "نهر دجلة وقضاء الشرقاط",
-        west: "قضاء البعاج وعمق البادية",
-        nawahi: "مركز الحضر الأثرية، تل عبطة",
-        color: "#64748b",
-        poly: [[35.30, 42.10], [35.50, 42.30], [36.00, 42.35], [35.85, 43.00], [35.45, 43.25], [35.20, 42.90], [35.30, 42.10]]
+        south: "محافظة صلاح الدين (قضاء بيجي)",
+        east: "مجرى نهر دجلة وقضاء الشرقاط (صلاح الدين)",
+        west: "قضاء البعاج والحدود الصحراوية الغربية",
+        nawahi: "مدينة الحضر الأثرية (المملكة)، تل عبطة",
+        color: "#475569",
+        poly: [
+          [36.05, 42.30], [35.90, 42.90], [35.75, 43.20], [35.35, 43.15],
+          [35.20, 42.80], [35.30, 42.10], [35.45, 42.30], [36.05, 42.30]
+        ]
       },
       {
+        id: "hamdaniya",
         name: "قضاء الحمدانية",
         mgrs: "38S LF 54129 15230",
+        utm: "Zone 38S",
         center: [36.271, 43.376],
-        area: "~1,120 كم²",
+        area: "1,120 كم²",
         north: "قضاء تلكيف وقضاء الشيخان",
-        south: "قضاء مخمور ونهر الزاب الكبير",
+        south: "قضاء مخمور ومجرى نهر الزاب الكبير",
         east: "محافظة أربيل (قضاء خبات)",
         west: "قضاء الموصل (الجانب الأيسر)",
-        nawahi: "قره قوش (بخديدا)، برطلة، النمرود",
+        nawahi: "قره قوش (بخديدا)، برطلة، النمرود (كالح التاريخية)",
         color: "#4f46e5",
-        poly: [[36.55, 43.30], [36.55, 43.60], [36.15, 43.65], [36.10, 43.35], [36.20, 43.40], [36.55, 43.30]]
+        poly: [
+          [36.42, 43.30], [36.45, 43.55], [36.20, 43.65], [36.05, 43.45],
+          [36.22, 43.38], [36.42, 43.30]
+        ]
       },
       {
+        id: "tel_kaif",
         name: "قضاء تلكيف",
         mgrs: "38S LF 33668 40013",
+        utm: "Zone 38S",
         center: [36.491, 43.143],
-        area: "~1,244 كم²",
+        area: "1,244 كم²",
         north: "محافظة دهوك (سميل وألقوش)",
         south: "قضاء الموصل",
         east: "قضاء الشيخان",
         west: "قضاء تلعفر وبحيرة سد الموصل",
-        nawahi: "ألقوش، وانة (سد الموصل)",
+        nawahi: "مركز تلكيف، ألقوش، وانة (منطقة السد)",
         color: "#0d9488",
-        poly: [[36.90, 42.75], [37.05, 43.05], [36.75, 43.35], [36.55, 43.30], [36.55, 42.85], [36.90, 42.75]]
+        poly: [
+          [36.75, 42.85], [36.85, 43.10], [36.65, 43.30], [36.50, 43.32],
+          [36.42, 42.95], [36.75, 42.85]
+        ]
       },
       {
+        id: "sheikhan",
         name: "قضاء الشيخان",
         mgrs: "38S LF 52405 61422",
+        utm: "Zone 38S",
         center: [36.687, 43.348],
-        area: "~1,260 كم²",
-        north: "محافظة دهوك (العمادية)",
+        area: "1,260 كم²",
+        north: "محافظة دهوك (قضاء العمادية)",
         south: "قضاء الحمدانية وقضاء الموصل",
-        east: "قضاء عقرة ونهر الخازر",
-        west: "قضاء تلكيف وجبل القوش",
+        east: "قضاء عقرة ومجرى نهر الخازر",
+        west: "قضاء تلكيف وسلسلة جبل ألقوش",
         nawahi: "عين سفني، قصروك، زيلكان، لالش",
         color: "#059669",
-        poly: [[36.75, 43.35], [37.00, 43.25], [37.00, 43.60], [36.55, 43.60], [36.55, 43.30], [36.75, 43.35]]
+        poly: [
+          [36.85, 43.10], [36.88, 43.50], [36.60, 43.60], [36.45, 43.55],
+          [36.65, 43.30], [36.85, 43.10]
+        ]
       },
       {
+        id: "makhmour",
         name: "قضاء مخمور",
         mgrs: "38S LE 72102 59805",
+        utm: "Zone 38S",
         center: [35.774, 43.585],
-        area: "~2,680 كم²",
-        north: "قضاء الحمدانية والزاب الكبير",
-        south: "محافظة كركوك (الدبس والحويجة)",
-        east: "محافظة أربيل",
-        west: "نهر دجلة وقضاء القيارة",
-        nawahi: "ديبكة، كوير، قراج",
+        area: "2,680 كم²",
+        north: "قضاء الحمدانية ومجرى الزاب الكبير",
+        south: "محافظة كركوك (قضاء الدبس والحويجة)",
+        east: "محافظة أربيل وسهل ديبكة",
+        west: "مجرى نهر دجلة وقضاء القيارة",
+        nawahi: "مركز مخمور، ديبكة، قراج، كوير",
         color: "#7c3aed",
-        poly: [[36.10, 43.35], [36.15, 43.65], [35.80, 43.95], [35.50, 43.65], [35.75, 43.25], [36.10, 43.35]]
+        poly: [
+          [36.05, 43.45], [36.20, 43.65], [35.85, 44.00], [35.50, 43.70],
+          [35.65, 43.30], [35.85, 43.30], [36.05, 43.45]
+        ]
       },
       {
+        id: "aqra",
         name: "قضاء عقرة",
         mgrs: "38S MF 01263 67155",
+        utm: "Zone 38S",
         center: [36.745, 43.894],
-        area: "~1,795 كم²",
-        north: "محافظة دهوك (شمالاً)",
-        south: "محافظة أربيل ونهر الزاب الكبير",
-        east: "محافظة أربيل (شقلاوة)",
+        area: "1,795 كم²",
+        north: "محافظة دهوك",
+        south: "محافظة أربيل ومجرى نهر الزاب الكبير",
+        east: "محافظة أربيل (شقلاوة ورواندز)",
         west: "قضاء الشيخان ونهر الخازر",
-        nawahi: "بجيل، دينارتة، گردسين",
+        nawahi: "مدينة عقرة، بجيل، دينارتة، گردسين",
         color: "#9333ea",
-        poly: [[37.00, 43.60], [37.00, 44.15], [36.55, 44.15], [36.55, 43.60], [37.00, 43.60]]
+        poly: [
+          [36.95, 43.60], [36.95, 44.20], [36.55, 44.20], [36.50, 43.70],
+          [36.60, 43.60], [36.88, 43.50], [36.95, 43.60]
+        ]
       }
     ];
 
-    // Render Districts Polygons and Labels
-    districtsData.forEach(d => {
-      // Polygon Layer
-      const polygon = L.polygon(d.poly, {
+    // Function to Update Info Panel
+    function showDistrictDetails(d) {
+      document.getElementById('panel-title').innerHTML = `<i class="fa-solid fa-crosshairs" style="color:#38bdf8;"></i> ${d.name}`;
+      document.getElementById('panel-content').innerHTML = `
+        <div style="background:#0f172a; border:1px solid #38bdf8; border-radius:6px; padding:8px; margin-bottom:10px;">
+          <div style="color:#38bdf8; font-size:8.5pt; font-weight:bold;">الإحداثيات العسكرية (MGRS):</div>
+          <div style="color:#34d399; font-family:monospace; font-size:12pt; font-weight:bold; letter-spacing:1px;">${d.mgrs}</div>
+          <div style="color:#94a3b8; font-size:8pt; margin-top:2px;">النطاق: <b>${d.utm}</b> | المساحة: <b>${d.area}</b></div>
+        </div>
+
+        <div style="margin-bottom:8px;">
+          <strong style="color:#f8fafc;">النواحي والوحدات التابعة:</strong>
+          <div style="color:#93c5fd; font-size:9pt; margin-top:2px;">${d.nawahi}</div>
+        </div>
+
+        <div class="cardinal-box">
+          <div style="font-weight:bold; color:#38bdf8; margin-bottom:5px; font-size:8.5pt;">الحدود من الاتجاهات الأربعة:</div>
+          <div class="cardinal-row"><span class="cardinal-label">⬆ شمالاً:</span><span class="cardinal-val">${d.north}</span></div>
+          <div class="cardinal-row"><span class="cardinal-label">⬇ جنوباً:</span><span class="cardinal-val">${d.south}</span></div>
+          <div class="cardinal-row"><span class="cardinal-label">➡ شرقاً:</span><span class="cardinal-val">${d.east}</span></div>
+          <div class="cardinal-row" style="border:none;"><span class="cardinal-label">⬅ غرباً:</span><span class="cardinal-val">${d.west}</span></div>
+        </div>
+      `;
+    }
+
+    // Render Polygons and Tactical Markers
+    const navContainer = document.getElementById('quickNav');
+
+    districts.forEach(d => {
+      // 1. Polygon Layer
+      const polyLayer = L.polygon(d.poly, {
         color: d.color,
         weight: 2.5,
-        opacity: 0.9,
+        opacity: 0.95,
         fillColor: d.color,
-        fillOpacity: 0.25
+        fillOpacity: 0.28
       }).addTo(map);
 
-      // Popup Content
-      const popupContent = `
-        <div class="popup-title">${d.name}</div>
-        <div class="popup-badge">MGRS: ${d.mgrs}</div>
-        <table class="popup-table">
-          <tr><td class="lbl">المساحة:</td><td>${d.area}</td></tr>
-          <tr><td class="lbl">النواحي:</td><td>${d.nawahi}</td></tr>
-          <tr><td class="lbl">⬆ شمالاً:</td><td>${d.north}</td></tr>
-          <tr><td class="lbl">⬇ جنوباً:</td><td>${d.south}</td></tr>
-          <tr><td class="lbl">➡ شرقاً:</td><td>${d.east}</td></tr>
-          <tr><td class="lbl">⬅ غرباً:</td><td>${d.west}</td></tr>
-        </table>
-      `;
-      polygon.bindPopup(popupContent);
-
-      // Visual Permanent Center Label on Satellite View
-      const labelIcon = L.divIcon({
-        className: 'custom-div-icon',
-        html: `<div class="district-map-label">${d.name.split(' ')[1] || d.name}<span>${d.mgrs.split(' ')[0]} ${d.mgrs.split(' ')[1]}</span></div>`,
-        iconSize: [110, 35],
-        iconAnchor: [55, 17]
+      polyLayer.on('mouseover', function() {
+        this.setStyle({ fillOpacity: 0.5, weight: 3.5, color: '#38bdf8' });
       });
 
-      L.marker(d.center, { icon: labelIcon }).addTo(map).bindPopup(popupContent);
+      polyLayer.on('mouseout', function() {
+        this.setStyle({ fillOpacity: 0.28, weight: 2.5, color: d.color });
+      });
+
+      polyLayer.on('click', () => {
+        showDistrictDetails(d);
+        map.flyTo(d.center, 10, { duration: 1.2 });
+      });
+
+      // 2. High-Tech Tactical Pin
+      const pinIcon = L.divIcon({
+        className: 'custom-pin',
+        html: `
+          <div class="tactical-marker" style="border-color:${d.color};">
+            <span class="d-name">${d.name.replace('قضاء ', '')}</span>
+            <span class="d-mgrs">${d.mgrs.split(' ')[0]} ${d.mgrs.split(' ')[1]}</span>
+          </div>
+        `,
+        iconSize: [110, 40],
+        iconAnchor: [55, 20]
+      });
+
+      const marker = L.marker(d.center, { icon: pinIcon }).addTo(map);
+      marker.on('click', () => {
+        showDistrictDetails(d);
+        map.flyTo(d.center, 10, { duration: 1.2 });
+      });
+
+      // 3. Quick Nav Button
+      const btn = document.createElement('button');
+      btn.className = 'quick-btn';
+      btn.innerText = d.name.replace('قضاء ', '');
+      btn.onclick = () => {
+        showDistrictDetails(d);
+        map.flyTo(d.center, 10, { duration: 1.2 });
+      };
+      navContainer.appendChild(btn);
     });
 
-    // Add Layer Control for Maps
-    const baseMaps = {
-      "الأقمار الصناعية (Esri Satellite)": satelliteLayer,
-      "خريطة الشوارع (OpenStreetMap)": L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png')
-    };
-    L.control.layers(baseMaps).addTo(map);
+    // Syrian Border Strategic Reference Line
+    const syrianBorder = L.polyline([[36.85, 42.15], [36.45, 41.35], [35.30, 41.35]], {
+      color: '#ef4444',
+      weight: 3.5,
+      dashArray: '8, 6',
+      opacity: 0.9
+    }).addTo(map);
+
+    syrianBorder.bindTooltip("الحدود الدولية مع الجمهورية العربية السورية", {
+      permanent: false,
+      className: 'leaflet-tooltip-tactical'
+    });
+
+    // Default Selection
+    showDistrictDetails(districts[0]);
   </script>
 </body>
 </html>
